@@ -6,7 +6,7 @@
 | **Version** | 1.1 |
 | **Date** | 2026-09-23 |
 | **Derived from** | `design.md` MVP v1.1 |
-| **Status** | In progress — T-1.1 through T-1.8 done; 22 tasks pending |
+| **Status** | In progress — T-1.1 through T-1.8 and T-2.2 done; T-2.1 in progress; 20 tasks pending |
 
 Storage scope follows [ADR-008](../../docs/adr/ADR-008-native-postgresql-storage.md): native PostgreSQL partitioning, manual purging, no compression or rollups in any increment.
 
@@ -39,8 +39,8 @@ Wave structure prioritizes parallelism: Wave 1 can start immediately; Wave 2 wai
 
 | ID | Task | Requirement(s) | Depends on | Status |
 |---|---|---|---|---|
-| T-2.1 | Implement edge agent polling loop: sensor read → SQLite insert → publish to MQTT → mark sent on ACK | R-EDGE-1, R-EDGE-2, R-EDGE-3 | T-1.1, T-1.2 | pending |
-| T-2.2 | Implement per-device `sequence_no` counter (SQLite-persisted, monotonically incrementing) | R-EDGE-7 | T-1.1 | pending |
+| T-2.1 | Implement edge agent polling loop: sensor read → SQLite insert → publish to MQTT → mark sent on ACK | R-EDGE-1, R-EDGE-2, R-EDGE-3 | T-1.1, T-1.2 | in-progress |
+| T-2.2 | Implement per-device `sequence_no` counter (SQLite-persisted, monotonically incrementing) | R-EDGE-7 | T-1.1 | done |
 | T-2.3 | Dockerize edge agent, build versioned image, push to ECR repository | — | T-2.1, T-2.2 | pending |
 | T-2.4 | Create native `sensor_readings` range-partitioned schema per ADR-008, dedup constraint, tenant/time indexes, and partition creation procedure for current, future, and replay intervals | R-STO-1, R-ING-2, R-EDGE-7, R-TEN-1, R-TEN-2 | T-1.3 | pending |
 | T-2.5 | Create `devices` table in RDS (device_id, tenant_id, device_name, created_at); add indexes on tenant_id | R-TEN-1 | T-1.3 | pending |
@@ -106,11 +106,11 @@ Items in `design.md` § 4 (MVP-specific design decisions):
 | Wave | Total tasks | Done | In progress | Pending | Blocked |
 |---|---|---|---|---|---|
 | 1 | 8 | 8 | 0 | 0 | 0 |
-| 2 | 7 | 0 | 0 | 7 | 0 |
+| 2 | 7 | 1 | 1 | 5 | 0 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 | 4 | 4 | 0 | 0 | 4 | 0 |
 | 5 | 4 | 0 | 0 | 4 | 0 |
-| **Total** | **30** | **8** | **0** | **22** | **0** |
+| **Total** | **30** | **9** | **1** | **20** | **0** |
 
 ---
 
@@ -126,8 +126,8 @@ Items in `design.md` § 4 (MVP-specific design decisions):
 - T-1.4 done (completion recorded 2026-10-25): account `129896631584`, profile `sensor-monitoring`, region `us-east-2`; Cognito User Pool `iot-sensor-mvp-users` (`us-east-2_Jon5KZgmo`). Live `describe-user-pool` verification confirmed Essentials tier, active deletion protection, and immutable string `custom:tenant_id` with length 1–2048. Resource tags are `Project=sensor-monitoring-platform`, `Increment=mvp`, and `Task=T-1.4`. No users, app clients, hosted-login configuration, or MFA policy were created. See [infrastructure documentation](../infrastructure/README.md). T-3.2 is now unblocked; T-4.1 has its T-1.4 prerequisite satisfied but remains pending T-1.6.
 - T-1.3 done (completion recorded 2026-10-12): account `129896631584`, profile `sensor-monitoring`, region `us-east-2`; instance `iot-sensor-mvp-postgres`, endpoint `iot-sensor-mvp-postgres.cl26wmy4ay8s.us-east-2.rds.amazonaws.com:5432`, database `iot_platform`. Verified AWS status `available`, PostgreSQL 15.19, `db.t4g.micro`, Single-AZ, encrypted 20 GiB gp3, active managed secret, deletion protection, and no pending modifications. Live read-only SQL checks passed over hostname-validated TLS: PostgreSQL 15.19, native partitioning available, only `plpgsql` installed. Parameter group `default.postgres15` enforces `rds.force_ssl=1`. Dedicated security group `sg-00305a39ffce388b9` permits TCP 5432 only from the operator IP; subnet group `iot-sensor-mvp-postgres` uses the verified public subnets. One-day backup retention was accepted after the Free Plan rejected seven days; sensor-row retention is unchanged. See [infrastructure documentation](../infrastructure/README.md). T-2.4 and T-2.5 are now unblocked and remain pending; T-2.6 still awaits T-2.4.
 - T-1.2 complete: Pydantic reading and heartbeat contracts plus topic/payload matching implemented in `edge-agent/src/mqtt/schemas.py`. Approved clarification: heartbeats require `sequence_no` for the same deduplication purpose as readings (R-EDGE-7); recorded in design §2.1. Temporary validation probes passed for required fields, JSON round-trips, malformed payloads, topic mismatches, and SQLite reading compatibility. Sequence allocation remains T-2.2; heartbeat emission remains deferred.
-- T-2.1 is now unblocked by completion of T-1.1 and T-1.2. T-2.2 was already unblocked by T-1.1; both remain pending.
-- [ ] Assign owners to Wave 2 tasks as their listed dependencies complete (T-2.1, T-2.2, T-2.4, and T-2.5 are ready)
+- T-2.2 done: per-device sequence allocation and reading insertion share a SQLite transaction. T-2.1 is in progress: polling, buffering and QoS 1 replay are implemented, but a hardware sensor reader and live MQTT verification are still needed. T-2.3 remains dependent on T-2.1.
+- [ ] Assign owners to Wave 2 tasks as their listed dependencies complete (T-2.4, T-2.5, and T-2.7 are ready)
 - [ ] Update task status as work proceeds; do not let this file drift from actual repo state
 - [ ] Schedule subsequent tasks when their listed dependencies are met
 
